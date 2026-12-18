@@ -1,6 +1,45 @@
+import { inspect } from "util"
 import { Probes } from "./probes"
 import { metrics } from "./extension_wrapper"
 import { Data } from "./internal/data"
+
+const METRIC_NAME = /^[a-z][a-z0-9._]{0,239}$/
+const METRIC_NAMING_DOCS =
+  "https://docs.appsignal.com/metrics/custom.html#metric-naming"
+
+const warnedMetricNames = new Set<string>()
+
+function isSendableMetricName(name: unknown): name is string {
+  if (typeof name !== "string") {
+    const rendered = inspect(name, { customInspect: false })
+    warnOnce(
+      rendered,
+      `The metric name ${rendered} is not a string, so AppSignal drops its values.`
+    )
+
+    return false
+  }
+
+  if (!METRIC_NAME.test(name)) {
+    const rendered = JSON.stringify(name)
+    warnOnce(
+      rendered,
+      `The metric name ${rendered} does not follow AppSignal's metric naming ` +
+        "rules, and may not be stored. Metric names are up to 240 lowercase " +
+        "letters, digits, dots and underscores, starting with a letter. " +
+        `See ${METRIC_NAMING_DOCS}`
+    )
+  }
+
+  return true
+}
+
+function warnOnce(rendered: string, message: string) {
+  if (warnedMetricNames.has(rendered)) return
+
+  warnedMetricNames.add(rendered)
+  global.__APPSIGNAL__.internalLogger.warn(message)
+}
 
 /**
  * The metrics object.
@@ -32,7 +71,7 @@ export class Metrics {
     value: number,
     tags?: { [key: string]: string | number | boolean }
   ) {
-    if (!key || typeof value !== "number") return this
+    if (typeof value !== "number" || !isSendableMetricName(key)) return this
 
     metrics.setGauge(key, value, Data.generate(tags || {}))
 
@@ -57,7 +96,7 @@ export class Metrics {
     value: number,
     tags?: { [key: string]: string | number | boolean }
   ) {
-    if (!key || typeof value !== "number") return this
+    if (typeof value !== "number" || !isSendableMetricName(key)) return this
 
     metrics.addDistributionValue(key, value, Data.generate(tags || {}))
 
@@ -83,7 +122,7 @@ export class Metrics {
     value: number,
     tags?: { [key: string]: string | number | boolean }
   ) {
-    if (!key || typeof value !== "number") return this
+    if (typeof value !== "number" || !isSendableMetricName(key)) return this
 
     metrics.incrementCounter(key, value, Data.generate(tags || {}))
 
