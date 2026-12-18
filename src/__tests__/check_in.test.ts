@@ -359,22 +359,21 @@ describe("Check-ins", () => {
       const debounceTimeMock = jest.fn(_lastTransmission => 0)
       debounceTime.set(debounceTimeMock)
 
+      const transmissionTime = 1_700_000_000_000
+      const dateNow = jest.spyOn(Date, "now").mockReturnValue(transmissionTime)
+
       theCron.start()
 
       expect(debounceTimeMock).toHaveBeenCalledTimes(1)
       expect(debounceTimeMock).toHaveBeenLastCalledWith(undefined)
 
       await request
-      const expectedLastTransmission = Date.now()
+      dateNow.mockReturnValue(transmissionTime + 1000)
 
       theCron.finish()
 
       expect(debounceTimeMock).toHaveBeenCalledTimes(2)
-      expect(debounceTimeMock).not.toHaveBeenLastCalledWith(undefined)
-      // Allow for some margin of error in the timing of the tests.
-      expect(debounceTimeMock.mock.calls[1][0]).toBeGreaterThan(
-        expectedLastTransmission - 20
-      )
+      expect(debounceTimeMock).toHaveBeenLastCalledWith(transmissionTime)
     })
 
     describe("debounce time", () => {
@@ -389,9 +388,17 @@ describe("Check-ins", () => {
       })
 
       it("is long when the last transmission time is very recent", () => {
-        // Allow for some margin of error in the timing of the tests.
-        expect(debounceTime(Date.now())).toBeLessThanOrEqual(10000)
-        expect(debounceTime(Date.now())).toBeGreaterThan(10000 - 20)
+        const now = 1_700_000_000_000
+        jest.spyOn(Date, "now").mockReturnValue(now)
+
+        expect(debounceTime(now)).toBe(10000)
+      })
+
+      it("is shortened by the time elapsed since the last transmission", () => {
+        const now = 1_700_000_000_000
+        jest.spyOn(Date, "now").mockReturnValue(now)
+
+        expect(debounceTime(now - 3000)).toBe(7000)
       })
     })
   })
