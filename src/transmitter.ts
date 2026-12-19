@@ -244,7 +244,7 @@ export class Transmitter {
     return {
       headers: {
         "Content-Type": "application/json",
-        "Content-Length": this.#body.length
+        "Content-Length": Buffer.byteLength(this.#body)
       }
     }
   }
