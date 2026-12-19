@@ -251,6 +251,28 @@ describe("Transmitter", () => {
       scope.done()
     })
 
+    it("sends the body length in bytes as the Content-Length", async () => {
+      const body = JSON.stringify({ identifier: "rapport-journalier-é" })
+
+      const scope = nock("http://example.invalid")
+        .matchHeader("content-length", String(Buffer.byteLength(body)))
+        .post("/foo", body)
+        .reply(200, "response body")
+
+      const { callback, onError } = await transmitterRequest(
+        "POST",
+        "http://example.invalid/foo",
+        body
+      )
+
+      expect(callback).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode: 200 })
+      )
+      expect(onError).not.toHaveBeenCalled()
+
+      scope.done()
+    })
+
     it("performs an HTTP request with query parameters", async () => {
       const scope = nock("http://example.invalid")
         .get("/foo")
